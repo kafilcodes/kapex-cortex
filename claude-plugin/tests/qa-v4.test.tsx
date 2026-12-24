@@ -5,6 +5,7 @@ import { BAND, dream, engine, events, healthy, huge, minimal, pane, problems, qu
 // QA for what v4.0 added (the Timeline's paging became a list that loads as you go in v4.4: tl-more / tl-newer / tl-less), the Costs
 // tab's two views (sub-costs / sub-usage), and notifications (a strip chip, a toast, Cortex's own two sounds).
 
+declare const console: { log(...a: unknown[]): void }
 const LONG_RUN = { timeoutMs: 120_000 }
 const msg = (err: unknown) => String((err as Error)?.message ?? err).replace(/\s+/g, ' ').slice(0, 260)
 const open = ($: any) => $.tool.call({ tool: 'mcp__kapex-cortex__open_panel' } as any)

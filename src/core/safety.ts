@@ -1,7 +1,8 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { atomicWriteIfChanged } from "../util/atomic.ts";
 import { claudeHome } from "./home.ts";
+import { inside } from "./inside.ts";
 import type { RepoPaths } from "./paths.ts";
 
 /**
@@ -73,10 +74,23 @@ export function auditSafety(p: RepoPaths): SafetyView {
       ? { id: "gate", level: "warn", title: "A check runs, but it can't send Claude back", detail: `\`${cmd(plain).slice(0, 60)}\` runs when Claude stops, but a failure exits 1, which Claude Code treats as done. One press makes a failure mean "keep working".`, ...(command ? { fix: "gate" as const } : {}) }
       : { id: "gate", level: command ? "warn" : "info", title: "Nothing checks the work before Claude finishes", detail: command ? `One press runs \`${command}\` whenever Claude stops after changing files, and sends it back to fix what fails.` : "Cortex found no check to run (a check or test script in package.json). Add one, and it can run before Claude finishes.", ...(command ? { fix: "gate" as const } : {}) });
 
-  return { findings, command, undo: existsSync(undoDir(p)) && readdirSync(undoDir(p)).length > 0 };
+  return { findings, command, undo: saved(p).length > 0 };
 }
 
 const undoDir = (p: RepoPaths) => join(p.priv, "safety-undo");
+/** The two files an Apply changes, so the only two an Undo puts back (v4.6.2), whatever else is in its folder. */
+const OURS = [join(".claude", "settings.json"), GATE_FILE];
+const isFile = (f: string) => { try { return lstatSync(f).isFile(); } catch { return false; } };
+/** What Undo can put back: each file with its saved copy, or null when it wasn't there before. */
+const saved = (p: RepoPaths) => OURS.flatMap<{ rel: string; copy: string | null }>((rel) => {
+  const keep = join(undoDir(p), rel.replace(/[\\/]/g, "__"));
+  return isFile(keep) ? [{ rel, copy: keep }] : isFile(`${keep}.absent`) ? [{ rel, copy: null }] : [];
+});
+/** Why the safety check leaves this project's files alone: one of the two really is somewhere else, links followed. */
+function elsewhere(p: RepoPaths): string | null {
+  const rel = OURS.find((r) => { const at = inside(p.root, join(p.root, r)); return !at || /(?:^|\/)\.git(?:\/|$)/i.test(at); });
+  return rel ? `${rel.replace(/\\/g, "/")} leads to a place outside this project's own files, so Cortex doesn't touch it. Nothing was changed.` : null;
+}
 
 /** Save what an Apply is about to change (or that a file didn't exist), so `undoSafety` can put it back. */
 function backup(p: RepoPaths, file: string): void {
@@ -89,7 +103,8 @@ function backup(p: RepoPaths, file: string): void {
 }
 
 export function applySafety(p: RepoPaths, fix: "secrets" | "gate", command = checkCommand(p)): string {
-  const f = files(p.root).project;
+  const f = files(p.root).project, no = elsewhere(p);
+  if (no) return no;
   backup(p, f);
   const s = read(f) as Settings & Record<string, unknown>;
   if (fix === "secrets") {
@@ -115,15 +130,10 @@ export function applySafety(p: RepoPaths, fix: "secrets" | "gate", command = che
 
 /** Put back every file the Applies since the last Undo changed (or remove the ones they created). */
 export function undoSafety(p: RepoPaths): string {
-  const dir = undoDir(p);
-  if (!existsSync(dir)) return "Nothing to undo.";
-  const done: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const rel = name.replace(/\.absent$/, "").replace(/__/g, "/");
-    const target = join(p.root, rel);
-    if (name.endsWith(".absent")) rmSync(target, { force: true }); else copyFileSync(join(dir, name), target);
-    done.push(rel);
-  }
-  rmSync(dir, { recursive: true, force: true });
-  return done.length ? `Undone: ${done.join(", ")} back as they were.` : "Nothing to undo.";
+  const back = saved(p), no = elsewhere(p);
+  if (!back.length) return "Nothing to undo.";
+  if (no) return `Not undone: ${no}`;
+  for (const { rel, copy } of back) if (copy) copyFileSync(copy, join(p.root, rel)); else rmSync(join(p.root, rel), { force: true });
+  rmSync(undoDir(p), { recursive: true, force: true });
+  return `Undone: ${back.map((x) => x.rel.replace(/\\/g, "/")).join(", ")} back as they were.`;
 }

@@ -5,8 +5,9 @@ import { cortexHome } from "./home.ts";
 import type { RepoPaths } from "./paths.ts";
 
 /**
- * Cortex preferences. Per-user values live in ~/.cortex/config.json under "prefs"; a project can override any
- * of them in .vault/private/prefs.json (private, never committed). Unknown keys from older versions are ignored.
+ * Cortex preferences. Per-user values live in ~/.cortex/config.json under "prefs"; a project's .vault/private/prefs.json
+ * (private, never committed) can change how Cortex looks and hands off here, and turn checks off (less, below). Unknown
+ * keys from older versions are ignored.
  *
  *   tokenMode        how big the handoff a new chat reads is (lean / balanced / rich)
  *   dreamBackend     who judges a full check: claude (your plan), api (your own key), off (checks only). OpenCode judged
@@ -92,6 +93,15 @@ function clean(input: Record<string, unknown>): Partial<Prefs> {
   return out;
 }
 
+/** What a file in the project may say: only ever less. Where a check goes, its model, and what runs by itself are this computer's to choose. */
+function less(raw: Partial<Prefs>): Partial<Prefs> {
+  const out: Partial<Prefs> = {};
+  if (raw.dreamBackend === "off") out.dreamBackend = "off";
+  for (const k of ["autoDream", "quickCheck", "autoPark"] as const) if (raw[k] === false) out[k] = false;
+  for (const k of ["tokenMode", "handoffAt", "greeting", "sound", "startNotice"] as const) if (raw[k] !== undefined) Object.assign(out, { [k]: raw[k] });
+  return out;
+}
+
 const cache = new Map<string, Prefs & { overridden: (keyof Prefs)[] }>();
 
 export function readPrefs(p?: RepoPaths): Prefs & { overridden: (keyof Prefs)[] } {
@@ -99,7 +109,7 @@ export function readPrefs(p?: RepoPaths): Prefs & { overridden: (keyof Prefs)[] 
   const hit = cache.get(key);
   if (hit) return hit;
   const user = clean((readObj(userFile()).prefs ?? {}) as Record<string, unknown>);
-  const proj = p ? clean(readObj(projectFile(p))) : {};
+  const proj = p ? less(clean(readObj(projectFile(p)))) : {};
   const out = settle({ ...DEFAULT_PREFS, ...user, ...proj, overridden: Object.keys(proj) as (keyof Prefs)[] });
   cache.set(key, out);
   return out;
@@ -146,7 +156,10 @@ export function parsePref(key: string, value: string): { key: keyof Prefs; value
 export function setPref(key: keyof Prefs, value: Prefs[keyof Prefs], scope: "user" | "project", p?: RepoPaths): void {
   cache.clear();
   if (scope === "project") {
-    if (!p) throw new Error("no project");
+    if (!p) throw new Error("--project works inside a project with Cortex on: run it there, or leave it out");
+    if (less({ [key]: value })[key] === undefined) throw new Error(/^(?:dreamBackend|autoDream|quickCheck|autoPark)$/.test(key)
+      ? `A project can only turn ${key} off. To set it for this computer, leave out --project.`
+      : `${key} is set for this computer, not per project. Leave out --project to save it.`);
     const cur = migrateRaw(readObj(projectFile(p)));
     atomicWriteIfChanged(projectFile(p), JSON.stringify({ ...cur, [key]: value }, null, 2) + "\n");
     return;

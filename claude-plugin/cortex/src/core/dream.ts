@@ -9,6 +9,7 @@ import { mechanicalChecks, scopeHints, type Finding } from "./dream-checks.ts";
 import { DREAM_SCHEMA, DREAM_SYSTEM, dreamPrompt, guardChecks, parseJudgment } from "./dream-model.ts";
 import { commandsIn, gatherEvidence, renderEvidence, transcripts, type Evidence } from "./evidence.ts";
 import { autoMemory } from "./home.ts";
+import { memoryFile, notOurs, putMemoryFile } from "./memory-file.ts";
 import { entries, nativeFiles, type Entry } from "./native.ts";
 import type { RepoPaths } from "./paths.ts";
 import { readPrefs } from "./prefs.ts";
@@ -51,7 +52,7 @@ export const dreamSnap = (p: RepoPaths, id: string, which: "before" | "after", i
 
 export function readDream(p: RepoPaths, id: string): DreamReport | null {
   if (!/^[0-9A-Z]{26}$/.test(id)) return null;
-  try { return JSON.parse(readFileSync(reportPath(p, id), "utf8")) as DreamReport; } catch { return null; }
+  try { return { ...JSON.parse(readFileSync(reportPath(p, id), "utf8")) as DreamReport, id }; } catch { return null; }
 }
 export function saveDream(p: RepoPaths, r: DreamReport): void { mkdirSync(join(dir(p), r.id), { recursive: true }); atomicWriteIfChanged(reportPath(p, r.id), JSON.stringify(r, null, 1)); }
 
@@ -176,11 +177,13 @@ export function undoDream(p: RepoPaths, id: string, now = new Date()): string {
   const r = readDream(p, id);
   if (r?.findings.some((f) => f.done)) return decide(p, id, "all", "undo", now); // decided one by one
   if (!r || r.status !== "applied" || !r.applied) return "Only an applied check can be undone.";
+  const out = r.files.find((f) => memoryFile(p.root, f.path) === null);
+  if (out) return `Not undone: ${notOurs(out.label)}`;
   const changed = r.applied.files.filter((f) => hash(read(f.path)) !== f.hash);
   if (changed.length) return `Not undone: ${changed.map((f) => f.label).join(", ")} changed after Apply. Edit it by hand, or run a new check.`;
   r.files.forEach((f, i) => {
-    if (f.hash === null) rmSync(f.path, { force: true }); // the Dream created it
-    else { const t = read(dreamSnap(p, id, "before", i)); if (t !== null) atomicWriteIfChanged(f.path, t); }
+    if (f.hash === null) putMemoryFile(p.root, f.path, null); // the Dream created it
+    else { const t = read(dreamSnap(p, id, "before", i)); if (t !== null) putMemoryFile(p.root, f.path, t); }
   });
   r.status = "undone";
   r.undone = now.toISOString();

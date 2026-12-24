@@ -123,7 +123,7 @@ function main(argv: string[]): void {
       if (rest[0] === "set") {
         const v = parsePref(rest[1] ?? "", rest[2] ?? "");
         if (typeof v === "string") { console.error(v); process.exit(2); }
-        setPref(v.key, v.value, rest.includes("--project") ? "project" : "user", p);
+        try { setPref(v.key, v.value, rest.includes("--project") ? "project" : "user", p); } catch (err) { console.error((err as Error).message); process.exit(2); }
       }
       process.stdout.write(JSON.stringify({ ...readPrefs(p), modes: MODES }) + "\n");
       return;

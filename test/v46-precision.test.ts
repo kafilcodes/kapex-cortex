@@ -104,15 +104,17 @@ test("v4.6 review: a quoted reply's own code braces don't end the quote; Windows
   assert.deepEqual(segments(`see: {\n${"y".repeat(130)}\nnever merge before review`).map((x) => x.source), ["you"]);
 });
 
-test("v4.6 review: your own key's model saved in one settings file and the switch in another is kept, not reset", async () => {
+test("v4.6 review: your own key's model from before v4.9 is kept, not reset; which judge runs is this computer's choice", async () => {
   const { mkdirSync, writeFileSync } = await import("node:fs");
   const { join } = await import("node:path");
   const { readPrefs, forgetPrefs } = await import("../src/core/prefs.ts");
   const p = tmpRepo();
   mkdirSync(process.env.CORTEX_HOME!, { recursive: true });
-  writeFileSync(join(process.env.CORTEX_HOME!, "config.json"), JSON.stringify({ prefs: { dreamModel: "nvidia/llama-3.3-nemotron-super" } }));
+  const mine = (prefs: object) => { writeFileSync(join(process.env.CORTEX_HOME!, "config.json"), JSON.stringify({ prefs })); forgetPrefs(); };
   writeFileSync(join(p.priv, "prefs.json"), JSON.stringify({ dreamBackend: "api" }));
-  forgetPrefs();
+  mine({ dreamModel: "nvidia/llama-3.3-nemotron-super" });
+  assert.deepEqual([readPrefs(p).dreamBackend, readPrefs(p).dreamModel], ["claude", "sonnet"]); // v4.6.2: the project's switch doesn't count
+  mine({ dreamBackend: "api", dreamModel: "nvidia/llama-3.3-nemotron-super" });
   const pr = readPrefs(p);
   writeFileSync(join(process.env.CORTEX_HOME!, "config.json"), "{}"); forgetPrefs();
   assert.equal(pr.dreamBackend, "api");

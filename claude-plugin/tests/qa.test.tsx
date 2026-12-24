@@ -9,6 +9,7 @@ import { BAND, empty, engine, healthy, hostile, HOUR, huge, hugeFewEvents, iso, 
 // word nobody should see ("undefined", "NaN", "null", "[object", "Infinity", "Invalid Date", a double ellipsis)
 // reaches the screen, a screen reader, or a drawing's source. Each problem prints as a QA-FINDING line.
 
+declare const console: { log(...a: unknown[]): void }
 const TABS = ['tab-overview', 'tab-timeline', 'tab-data', 'tab-handoff', 'tab-details', 'tab-settings']
 const LONG_RUN = { timeoutMs: 180_000 }
 const msg = (err: unknown) => String((err as Error)?.message ?? err).replace(/\s+/g, ' ').slice(0, 260)

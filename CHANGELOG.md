@@ -2,6 +2,21 @@
 
 All notable changes to Kapex Cortex. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Numbers are measured on an Apple M4 (macOS, Node 26) with `node scripts/benchmark.ts` unless marked otherwise.
 
+## [4.6.2] - 2026-12-24
+
+A small security and reliability update, recommended for everyone.
+
+### Security
+- **Your own choices stay on your computer.** Which model judges a full check, its address and what runs by itself are read from your own settings only. A project can still set how it hands off, and turn checks off.
+- **The memory check keeps to this project's memory files.** Apply, Remove and Undo work out where each file really is before they write, and leave anything else as it is.
+- **The safety check keeps to this project's own files.** Its fixes and their Undo change only `.claude/settings.json` and Cortex's own check script.
+
+### Changed
+- `kc prefs set … --project` saves only what is a project's own; for the rest it says, in one line, to leave out `--project`.
+- A memory folder set in a project's own settings is still read, but the memory check no longer edits it. One set in your own Claude Code settings works as before.
+
+Measured: 151 core + 166 panel tests.
+
 ## [4.6.1] - 2026-11-28
 
 The first v4.6 release with binaries: the v4.6.0 tag's Linux and Windows test runs failed on two tests that assumed macOS (Cortex's own code was fine), so it has no release. Same features as 4.6.0, plus:

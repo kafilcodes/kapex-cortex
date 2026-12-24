@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { atomicWriteIfChanged } from "../util/atomic.ts";
 import { buildAfter } from "./dream-apply.ts";
 import type { Finding } from "./dream-checks.ts";
+import { memoryFile, notOurs, putMemoryFile } from "./memory-file.ts";
 import { dreamSnap, hash, readDream, saveDream, type DreamFile, type DreamReport } from "./dream.ts";
 import { autoMemory } from "./home.ts";
 import type { RepoPaths } from "./paths.ts";
@@ -45,6 +46,8 @@ export function decide(p: RepoPaths, id: string, fid: string, what: Decision, no
   const all = fid === "all";
   const f = all ? null : r.findings.find((x) => x.id === fid);
   if (!all && !f) return "No such finding.";
+  const out = r.files.find((x) => memoryFile(p.root, x.path) === null);
+  if (out && what !== "keep") return notOurs(out.label);
   const changed = r.files.filter((x, i) => hash(read(x.path)) !== expected(r, i));
   if (changed.length && what !== "keep") return `Not ${what === "undo" ? "undone" : "applied"}: ${changed.map((x) => x.label).join(", ")} changed since this check${r.applied ? " was applied" : ""}. Run a new full check (Quick check is free).`;
 
@@ -82,8 +85,9 @@ export function decide(p: RepoPaths, id: string, fid: string, what: Decision, no
   const after = buildAfter(p.root, { ...r, findings: applying }, before, autoMemory(p.root).dir, now);
   const files: DreamFile[] = r.files.map((x, i) => {
     const text = after[i] ?? before[i] ?? null;
-    if (text === null) { rmSync(x.path, { force: true }); return { ...x, hash: null }; } // a file only this Dream would create
-    if (hash(read(x.path)) !== hash(text)) { mkdirSync(dirname(x.path), { recursive: true }); atomicWriteIfChanged(x.path, text); }
+    if (memoryFile(p.root, x.path) === null) return x;
+    if (text === null) { putMemoryFile(p.root, x.path, null); return { ...x, hash: null }; } // a file only this Dream would create
+    if (hash(read(x.path)) !== hash(text)) putMemoryFile(p.root, x.path, text);
     return { ...x, hash: hash(text) };
   });
   const anyApplied = r.findings.some((x) => x.done === "applied");

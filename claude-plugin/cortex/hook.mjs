@@ -1618,13 +1618,20 @@ function clean(input) {
   if (typeof raw.handoffAt === "number" && raw.handoffAt >= 50 && raw.handoffAt <= 95) out.handoffAt = Math.round(raw.handoffAt);
   return out;
 }
+function less(raw) {
+  const out = {};
+  if (raw.dreamBackend === "off") out.dreamBackend = "off";
+  for (const k of ["autoDream", "quickCheck", "autoPark"]) if (raw[k] === false) out[k] = false;
+  for (const k of ["tokenMode", "handoffAt", "greeting", "sound", "startNotice"]) if (raw[k] !== void 0) Object.assign(out, { [k]: raw[k] });
+  return out;
+}
 var cache = /* @__PURE__ */ new Map();
 function readPrefs(p) {
   const key = `${cortexHome()}|${p?.root ?? ""}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const user = clean(readObj(userFile()).prefs ?? {});
-  const proj = p ? clean(readObj(projectFile(p))) : {};
+  const proj = p ? less(clean(readObj(projectFile(p)))) : {};
   const out = settle({ ...DEFAULT_PREFS, ...user, ...proj, overridden: Object.keys(proj) });
   cache.set(key, out);
   return out;

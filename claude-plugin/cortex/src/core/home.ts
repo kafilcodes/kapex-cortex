@@ -51,8 +51,8 @@ export function claudeSettings(root: string): { autoMemoryEnabled: boolean; auto
 }
 
 /** Claude Code's auto memory folder for this project, and whether auto memory is on. */
-export function autoMemory(root: string): { dir: string; enabled: boolean } {
+export function autoMemory(root: string): { dir: string; enabled: boolean; theirs: boolean } {
   const s = claudeSettings(root);
-  const custom = s.autoMemoryDirectory;
-  return { dir: custom ? (isAbsolute(custom) ? custom : resolve(root, custom)) : join(claudeProjectDir(root), "memory"), enabled: s.autoMemoryEnabled };
+  const custom = s.autoMemoryDirectory, mine = readJson(join(claudeHome(), "settings.json")).autoMemoryDirectory;
+  return { dir: custom ? (isAbsolute(custom) ? custom : resolve(root, custom)) : join(claudeProjectDir(root), "memory"), enabled: s.autoMemoryEnabled, theirs: !!custom && !(typeof mine === "string" && expand(mine.trim()) === custom) };
 }

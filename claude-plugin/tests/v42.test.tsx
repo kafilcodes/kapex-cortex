@@ -18,7 +18,7 @@ test('ask: Load into this chat only asks; message box (after what you typed), co
   const prompts: string[] = [], toasts: string[] = [], filled: { text: string; mode: string }[] = []
   engine(on, { status: () => healthy(), prompts, toasts })
   let box = 'half a thought'
-  on('prompt.read', () => ({ value: { text: box } }))
+  on('prompt.read', () => ({ value: { text: box, cursor: box.length } }))
   on('prompt.fill', (_: unknown, e: any) => { filled.push({ text: String(e?.text), mode: String(e?.mode) }); box += String(e?.text); return { isFilled: true } })
   await $.session.start({ cwd: '/demo', surface: 'desktop', isInteractive: true }); await open($)
   const ui: any = await $.ui.mount({ ...pane(140), surface: 'desktop' } as any)
@@ -63,7 +63,7 @@ test('ask: an empty message box is filled, not appended to; a box that cannot be
   const prompts: string[] = [], toasts: string[] = [], filled: string[] = []
   engine(on, { status: () => healthy(), prompts, toasts })
   let reachable = true
-  on('prompt.read', () => { if (!reachable) throw new Error('no box'); return { value: { text: '  ' } } })
+  on('prompt.read', () => { if (!reachable) throw new Error('no box'); return { value: { text: '  ', cursor: 2 } } })
   on('prompt.fill', (_: unknown, e: any) => { filled.push(String(e?.mode)); return { isFilled: true } })
   await $.session.start({ cwd: '/demo', surface: 'desktop', isInteractive: true }); await open($)
   const ui: any = await $.ui.mount({ ...pane(140), surface: 'desktop' } as any)
@@ -141,7 +141,7 @@ test('handoff art: the chat-to-note drawing is to scale and labelled; the Elepha
   const t = transferSvg({ here: 700_000, start: 5_000, width: 520 })
   expect(BAD.test(t)).toBe(false)
   expect(t).toContain('700k')
-  for (const [here, start] of [[0, 0], [1, 1e9], [1e9, 1]]) expect(BAD.test(transferSvg({ here, start, width: 0 })), `${here} ${start}`).toBe(false)
+  for (const [here, start] of [[0, 0], [1, 1e9], [1e9, 1]] as [number, number][]) expect(BAD.test(transferSvg({ here, start, width: 0 })), `${here} ${start}`).toBe(false)
   const egm = egmArt()
   expect(BAD.test(egm)).toBe(false)
   expect(/google/i.test(egm), "never Google's marks in the drawing").toBe(false)

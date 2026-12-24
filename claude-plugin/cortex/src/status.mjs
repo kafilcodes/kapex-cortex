@@ -360,8 +360,8 @@ function claudeSettings(root) {
 }
 function autoMemory(root) {
   const s = claudeSettings(root);
-  const custom = s.autoMemoryDirectory;
-  return { dir: custom ? isAbsolute2(custom) ? custom : resolve3(root, custom) : join6(claudeProjectDir(root), "memory"), enabled: s.autoMemoryEnabled };
+  const custom = s.autoMemoryDirectory, mine = readJson(join6(claudeHome(), "settings.json")).autoMemoryDirectory;
+  return { dir: custom ? isAbsolute2(custom) ? custom : resolve3(root, custom) : join6(claudeProjectDir(root), "memory"), enabled: s.autoMemoryEnabled, theirs: !!custom && !(typeof mine === "string" && expand(mine.trim()) === custom) };
 }
 
 // src/core/prefs.ts
@@ -424,13 +424,20 @@ function clean(input) {
   if (typeof raw.handoffAt === "number" && raw.handoffAt >= 50 && raw.handoffAt <= 95) out.handoffAt = Math.round(raw.handoffAt);
   return out;
 }
+function less(raw) {
+  const out = {};
+  if (raw.dreamBackend === "off") out.dreamBackend = "off";
+  for (const k of ["autoDream", "quickCheck", "autoPark"]) if (raw[k] === false) out[k] = false;
+  for (const k of ["tokenMode", "handoffAt", "greeting", "sound", "startNotice"]) if (raw[k] !== void 0) Object.assign(out, { [k]: raw[k] });
+  return out;
+}
 var cache = /* @__PURE__ */ new Map();
 function readPrefs(p) {
   const key = `${cortexHome()}|${p?.root ?? ""}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const user = clean(readObj(userFile()).prefs ?? {});
-  const proj = p ? clean(readObj(projectFile(p))) : {};
+  const proj = p ? less(clean(readObj(projectFile(p)))) : {};
   const out = settle({ ...DEFAULT_PREFS, ...user, ...proj, overridden: Object.keys(proj) });
   cache.set(key, out);
   return out;
@@ -983,7 +990,7 @@ var runningPath = (p) => join15(dir(p), "running.json");
 function readDream(p, id) {
   if (!/^[0-9A-Z]{26}$/.test(id)) return null;
   try {
-    return JSON.parse(readFileSync13(reportPath(p, id), "utf8"));
+    return { ...JSON.parse(readFileSync13(reportPath(p, id), "utf8")), id };
   } catch {
     return null;
   }
@@ -1578,7 +1585,7 @@ function cortexFootprint(skillsDir = join22(import.meta.dirname, "..", "..", "..
 }
 
 // src/core/safety.ts
-import { copyFileSync, existsSync as existsSync16, mkdirSync as mkdirSync6, readdirSync as readdirSync9, readFileSync as readFileSync21, rmSync as rmSync3 } from "node:fs";
+import { copyFileSync, existsSync as existsSync16, lstatSync, mkdirSync as mkdirSync6, readdirSync as readdirSync9, readFileSync as readFileSync21, rmSync as rmSync3 } from "node:fs";
 import { dirname as dirname8, join as join23 } from "node:path";
 var read = (f) => {
   try {
@@ -1630,9 +1637,21 @@ function auditSafety(p) {
   const gate = stopHooks.find((h) => cmd(h).includes("cortex-verify-gate"));
   const plain = stopHooks.find((h) => CHECKISH.test(cmd(h)));
   findings.push(gate ? { id: "gate", level: "ok", title: "Your check runs before Claude finishes", detail: `\`${(gate.args ?? []).slice(1).join(" ") || "your check"}\` runs when Claude stops after changing files. If it fails, Claude goes back and fixes it (up to 3 times).` } : plain ? { id: "gate", level: "warn", title: "A check runs, but it can't send Claude back", detail: `\`${cmd(plain).slice(0, 60)}\` runs when Claude stops, but a failure exits 1, which Claude Code treats as done. One press makes a failure mean "keep working".`, ...command ? { fix: "gate" } : {} } : { id: "gate", level: command ? "warn" : "info", title: "Nothing checks the work before Claude finishes", detail: command ? `One press runs \`${command}\` whenever Claude stops after changing files, and sends it back to fix what fails.` : "Cortex found no check to run (a check or test script in package.json). Add one, and it can run before Claude finishes.", ...command ? { fix: "gate" } : {} });
-  return { findings, command, undo: existsSync16(undoDir(p)) && readdirSync9(undoDir(p)).length > 0 };
+  return { findings, command, undo: saved(p).length > 0 };
 }
 var undoDir = (p) => join23(p.priv, "safety-undo");
+var OURS = [join23(".claude", "settings.json"), GATE_FILE];
+var isFile = (f) => {
+  try {
+    return lstatSync(f).isFile();
+  } catch {
+    return false;
+  }
+};
+var saved = (p) => OURS.flatMap((rel) => {
+  const keep = join23(undoDir(p), rel.replace(/[\\/]/g, "__"));
+  return isFile(keep) ? [{ rel, copy: keep }] : isFile(`${keep}.absent`) ? [{ rel, copy: null }] : [];
+});
 
 // src/core/status.ts
 function git2(root, args) {

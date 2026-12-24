@@ -4,7 +4,7 @@ import { liveNote, noteTone } from '../hooks/note'
 import { stepRing } from '../hooks/contract-card'
 
 // v4.6 live-testing fixes (Kafil, 2026-11-28): state that must move on by itself.
-const LONG = { timeout: 30_000 }
+const LONG = { timeoutMs: 30_000 }
 const words = async (ui: any) => JSON.stringify(await ui.drawn())
 const settle = async (clock: any) => { await clock.settle?.(); await clock.advance(200) }
 

@@ -6,7 +6,7 @@
 
 **Switch Claude Code chats without losing context, see what every message costs, and keep Claude's memory true.**
 
-[![version](https://img.shields.io/badge/version-4.6.1-10B981)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-4.6.2-10B981)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-10B981)](LICENSE)
 [![runtime deps](https://img.shields.io/badge/runtime%20deps-0-8b949e)](package.json)
 [![prompt injection](https://img.shields.io/badge/injected%20into%20your%20prompts-0%20tokens-10B981)](docs/ARCHITECTURE.md#3-zero-passive-injection)
@@ -83,7 +83,7 @@ flowchart LR
 | Stop hook, whole process | **p50 39 ms**, p95 55.6–58.4 ms over three runs (bar 60; main in the same session: 56.9–57.4), 61 MB peak |
 | Panel refresh (status read) | **p50 62 ms** (was 133 ms in v4.0) |
 | Tokens Cortex adds to a normal chat | **0** (measured with `/context`) |
-| Automated tests | **304** (138 core on macOS, Linux and Windows CI; 166 panel) |
+| Automated tests | **317** (151 core on macOS, Linux and Windows CI; 166 panel) |
 
 ## The panel
 

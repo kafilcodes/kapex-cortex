@@ -25,7 +25,7 @@ test('guard: a page that throws becomes a reason, and a drawing over budget keep
   expect(!bad.ok && bad.why).toBe('boom line two')
   const svg = (k: number) => ({ type: 'Svg', props: { key: `s${k}`, source: 'x'.repeat(10_000), alt: `drawing ${k}` } })
   const tree = { type: 'Box', props: {}, children: Array.from({ length: 40 }, (_, i) => svg(i)) }
-  const out = withinBudget(tree, (key, alt) => ({ type: 'Text', props: { key }, children: [alt] }), { svgChars: 100_000, svgs: 140, nodes: 9999 })
+  const out = withinBudget(tree, (key, alt) => ({ type: 'Text', props: { key }, children: [alt] }), { svgChars: 100_000, svgs: 140 })
   const m = measure(out)
   expect(m.svgs).toBe(10)
   expect(m.svgChars).toBeLessThanOrEqual(100_000)
